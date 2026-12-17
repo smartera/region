@@ -1,13 +1,13 @@
 'use strict';
-const $=s=>document.getElementById(s),topics=["산업을 선택한 이유","연구가 이루어진 곳과 성과가 쓰인 곳","이웃 지역과의 경쟁과 협력","사업에 참여한 주체와 참여하지 않은 주체","연구개발 이후의 지원","결정할 권한과 부담할 책임","기타"],usage=['내부 참고만','익명 요약 허용','익명 요약 및 익명 직접 인용 허용'],titles=['01 중앙에 전할 현장 쟁점','02 정책·사업·투자 판단','03 경험과 종합 의견','04 우선 투자와 지원 방향','05 다른 해석과 추가 의견'];
+const $=s=>document.getElementById(s),topics=["산업을 선택한 이유","연구가 이루어진 곳과 성과가 쓰인 곳","이웃 지역과의 경쟁과 협력","사업에 참여한 주체와 참여하지 않은 주체","연구개발 이후의 지원","결정할 권한과 부담할 책임","기타"],usage=['담당 연구자만 참고','익명 요약 허용','익명 요약 및 익명 직접 인용 허용'],titles=['01 지역의 여건','02 정책·사업·투자 판단','03 경험과 종합 의견','04 우선 투자와 지원 방향','05 다른 해석과 추가 의견'];
 const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 const endpoint='https://regional-rnd-replies-26.chris-retera.chatgpt.site/submit';
 const spki='MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA7V3P9kcg0tuacYxvXitPUbpsSx35vrmb7VLZS7nZMiGAJ/Vo1x78cnBLbZnxj+V0IGXe8Rof73IVqVnjJQvfLiAG38PD4nm/WTyrRB880ZOnE+EuZwF2sDWNG5rCnGtNsQ4WO+1j8YZxd7k3F7w4KUhZUWg0E1ef0xsfVwMpODPchZGAoKSVQE9R77UTBJ+rANAYPwm51aswcQYwRyUU36ellqGcY9ZuuBGnhZYzsYsyCezbQkhVYIpsRj2mohm5dRxUBqek6e2EpbKAxRXB2ZsvuxZuwC+AqytYK+FrnYVjDqVzOj1t2OalFZ3WPPD9mhfiEX8Oq/wqVNOqP2nj+RSC1CAij5POj9VwEQTfN/KKzWNikiE5fpm5YUfxn0N6jN8WQGjXu+5z2DhDI8RzJdO0jNG7L29J7cyvNaguCQL0h58XFGL0AbTRuz83Npe9uz4si0WrwR7m0JyP2nb+r4XhCjHQQ9GCSK5PwOSPx30ivXTIn9Jh6joVGYUXFzZtAgMBAAE=';
-const read=()=>({profile:$('profile').value.trim(),answers:[1,2,3,4,5].map(i=>$('a'+i).value.trim()),tags:Array.from(document.querySelectorAll('input[name=subject]:checked'),x=>Number(x.value)),permission:Number(document.querySelector('input[name=permission]:checked').value)});
+const read=()=>({formVersion:2,respondent:$('respondent').value.trim(),institution:$('institution').value.trim(),profile:$('profile').value.trim(),answers:[1,2,3,4,5].map(i=>$('a'+i).value.trim()),tags:Array.from(document.querySelectorAll('input[name=subject]:checked'),x=>Number(x.value)),permission:Number(document.querySelector('input[name=permission]:checked').value)});
 let submitted=false, sending=false, cached=null, current=null;
 function report(v){
- const lines=[['활용 범위',usage[v.permission]]];
+ const lines=[['성명',v.respondent],['재직 기관·지자체',v.institution],['활용 범위',usage[v.permission]]];
  if(v.profile)lines.push(['지역·업무',v.profile]);
  v.answers.forEach((a,i)=>{
  if(i===2&&v.tags.length)lines.push(['선택한 주제',v.tags.map(k=>topics[k]).join(' · ')]);
@@ -35,6 +35,11 @@ async function seal(v){
 }
 $('review').onclick=()=>{
  notify('');current=read();
+ for(const [field,msg] of [['respondent','성명을 입력해 주세요.'],['institution','재직 중이거나 재직하셨던 지역혁신기관 또는 지자체명을 입력해 주세요.']]){
+  const input=$(field); input.oninput=()=>input.setCustomValidity('');
+  input.setCustomValidity(current[field]?'':msg);
+  if(!input.reportValidity()){input.focus();return}
+ }
  if(!current.answers.some(Boolean)){notify('답변을 한 문항 이상 작성해 주세요.');return}
  $('failed').textContent='';$('check').replaceChildren();$('summary').textContent=current.answers.filter(Boolean).length+'개 문항 작성 · '+usage[current.permission];
  for(const [t,s] of report(current)){
@@ -64,4 +69,5 @@ $('send').onclick=async()=>{
  }catch{$('failed').textContent='접수 여부를 확인하지 못했습니다. 같은 내용으로 다시 제출해도 중복 접수되지 않습니다. 계속 실패하면 돌아가서 작성본을 저장한 뒤 요청 메일에 회신해 주세요.'}
  finally{sending=false;$('back').disabled=$('send').disabled=false;$('send').textContent='답변 제출'}
 };
-window.addEventListener('beforeunload',e=>{if(!submitted&&read().answers.some(Boolean)){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{const v=read();if(!submitted&&(v.respondent||v.institution||v.profile||v.answers.some(Boolean))){e.preventDefault();e.returnValue=''}});
+
